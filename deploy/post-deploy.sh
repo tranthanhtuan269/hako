@@ -14,8 +14,11 @@ ln -sfn "$APP_DIR/storage/app/public" "$APP_DIR/public/storage"
 chown -R www-data:www-data storage bootstrap/cache
 chmod -R 775 storage bootstrap/cache
 
-php artisan view:clear
-sudo -u www-data php artisan config:cache
-sudo -u www-data php artisan view:cache
+# Artisan as root recreates cache/views owned by root, and branding (logo) then
+# looks unsaved because www-data cannot replace those cache files.
+sudo -u www-data env HOME=/tmp XDG_CONFIG_HOME=/tmp php artisan cache:clear
+sudo -u www-data env HOME=/tmp XDG_CONFIG_HOME=/tmp php artisan view:clear
+sudo -u www-data env HOME=/tmp XDG_CONFIG_HOME=/tmp php artisan config:cache
+sudo -u www-data env HOME=/tmp XDG_CONFIG_HOME=/tmp php artisan view:cache
 
 echo "Storage link: $(readlink -f public/storage)"
