@@ -35,7 +35,7 @@ class StoreController extends Controller
         $period->applyDayMonthYearSums($query);
 
         $sorted = StoreQuerySort::apply($query, $request);
-        $stores = $sorted['query']->get();
+        $stores = $sorted['query']->paginate(20)->withQueryString();
         $sort = $sorted['sort'];
         $dir = $sorted['dir'];
         $statsDate = $period->day;

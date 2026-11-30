@@ -4,6 +4,7 @@ namespace App\Support;
 
 use Illuminate\Http\UploadedFile;
 use App\Support\SiteIntegrations;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -25,7 +26,7 @@ final class PublicImage
             return null;
         }
 
-        return asset('storage/' . ltrim($path, '/'));
+        return PublicStorageDisk::publicUrl(ltrim($path, '/'));
     }
 
     /**
@@ -75,16 +76,26 @@ final class PublicImage
     public static function exists(?string $path): bool
     {
         return self::isStored($path)
-            && Storage::disk('public')->exists($path);
+            && PublicStorageDisk::exists($path);
     }
 
     public static function isValidImage(?string $path): bool
+    {
+        if (PublicStorageDisk::usesCloud() && self::isStored($path)) {
+            return Cache::remember('cloud-image-valid:'.hash('sha256', $path), 300,
+                fn () => self::validateStoredImage($path));
+        }
+
+        return self::validateStoredImage($path);
+    }
+
+    private static function validateStoredImage(?string $path): bool
     {
         if (! self::exists($path)) {
             return false;
         }
 
-        $binary = Storage::disk('public')->get($path);
+        $binary = PublicStorageDisk::get($path);
 
         if (! is_string($binary) || strlen($binary) < 20) {
             return false;
@@ -173,8 +184,7 @@ final class PublicImage
         imagecopyresampled($dest, $source, 0, 0, 0, 0, $size, $size, $srcW, $srcH);
 
         $filename = trim($directory, '/') . '/favicon-' . Str::uuid() . '.png';
-        $fullPath = Storage::disk('public')->path($filename);
-        $saved = imagepng($dest, $fullPath, 8);
+        $saved = self::saveImageResource($dest, $filename, 'png');
 
         imagedestroy($source);
         imagedestroy($dest);
@@ -336,15 +346,13 @@ final class PublicImage
     {
         $path = trim($directory, '/');
 
-        if ($path !== '' && ! Storage::disk('public')->exists($path)) {
-            Storage::disk('public')->makeDirectory($path);
-        }
+        PublicStorageDisk::ensureDirectory($path);
     }
 
     public static function delete(?string $path): void
     {
         if (self::isStored($path)) {
-            Storage::disk('public')->delete($path);
+            PublicStorageDisk::delete($path);
         }
     }
 
@@ -385,7 +393,7 @@ final class PublicImage
     private static function writeBinary(string $binary, string $directory, string $extension): string
     {
         $filename = trim($directory, '/') . '/' . Str::uuid() . '.' . $extension;
-        Storage::disk('public')->put($filename, $binary);
+        PublicStorageDisk::put($filename, $binary);
 
         return $filename;
     }
@@ -493,7 +501,7 @@ final class PublicImage
             return null;
         }
 
-        $binary = Storage::disk('public')->get($path);
+        $binary = PublicStorageDisk::get($path);
 
         if (! is_string($binary) || $binary === '') {
             return null;
@@ -538,11 +546,7 @@ final class PublicImage
         $directory = trim(dirname($path), '/');
         $outputExt = in_array($format, ['png', 'gif', 'webp'], true) ? 'png' : 'jpg';
         $filename = $directory . '/logo-' . Str::uuid() . '.' . $outputExt;
-        $fullPath = Storage::disk('public')->path($filename);
-
-        $saved = $outputExt === 'png'
-            ? imagepng($dest, $fullPath, 8)
-            : imagejpeg($dest, $fullPath, 90);
+        $saved = self::saveImageResource($dest, $filename, $outputExt);
 
         imagedestroy($source);
         imagedestroy($dest);
@@ -551,7 +555,7 @@ final class PublicImage
             return $path;
         }
 
-        Storage::disk('public')->delete($path);
+        PublicStorageDisk::delete($path);
 
         return self::isValidImage($filename) ? $filename : $path;
     }
@@ -590,12 +594,30 @@ final class PublicImage
         imagecopyresampled($canvas, $source, $destX, $destY, 0, 0, $destW, $destH, $srcW, $srcH);
 
         $filename = trim($directory, '/') . '/featured-' . Str::uuid() . '.jpg';
-        $fullPath = Storage::disk('public')->path($filename);
-        imagejpeg($canvas, $fullPath, 88);
+        self::saveImageResource($canvas, $filename, 'jpg', 88);
 
         imagedestroy($source);
         imagedestroy($canvas);
 
         return $filename;
+    }
+
+    private static function saveImageResource(\GdImage $resource, string $filename, string $format = 'png', int $jpegQuality = 90): bool
+    {
+        ob_start();
+        $ok = match ($format) {
+            'png' => imagepng($resource, null, 8),
+            'jpg', 'jpeg' => imagejpeg($resource, null, $jpegQuality),
+            default => imagejpeg($resource, null, $jpegQuality),
+        };
+        $binary = ob_get_clean();
+
+        if (! $ok || ! is_string($binary) || $binary === '') {
+            return false;
+        }
+
+        PublicStorageDisk::put($filename, $binary);
+
+        return true;
     }
 }

@@ -38,13 +38,17 @@
 
     function refreshOrderLabels() {
         const rows = Array.from(tbody.querySelectorAll('tr[data-store-id]'));
-        const total = rows.length;
+        const values = rows.map(function (row) {
+            return parseInt(row.querySelector('[data-order-label]')?.textContent, 10) || 0;
+        }).sort(function (a, b) {
+            return b - a;
+        });
 
         rows.forEach(function (row, index) {
             const label = row.querySelector('[data-order-label]');
 
             if (label) {
-                label.textContent = String(Math.max(1, total - index));
+                label.textContent = String(values[index] ?? 0);
             }
         });
     }

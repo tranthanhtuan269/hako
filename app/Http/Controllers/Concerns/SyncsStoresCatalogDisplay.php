@@ -57,11 +57,29 @@ trait SyncsStoresCatalogDisplay
 
     protected function applyStoresCatalogSortOrder(array $orderedIds): void
     {
-        $count = count($orderedIds);
+        $ids = collect($orderedIds)
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values();
 
-        foreach ($orderedIds as $index => $id) {
-            Store::whereKey((int) $id)->update([
-                'stores_list_sort_order' => max(1, $count - $index),
+        if ($ids->isEmpty()) {
+            return;
+        }
+
+        $current = Store::query()
+            ->whereIn('id', $ids)
+            ->pluck('stores_list_sort_order', 'id');
+
+        $orderedPresent = $ids->filter(fn ($id) => $current->has($id))->values();
+        $values = $orderedPresent
+            ->map(fn ($id) => (int) $current[$id])
+            ->sortDesc()
+            ->values();
+
+        foreach ($orderedPresent as $index => $id) {
+            Store::whereKey($id)->update([
+                'stores_list_sort_order' => (int) ($values[$index] ?? 0),
             ]);
         }
     }

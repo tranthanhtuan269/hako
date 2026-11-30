@@ -4,10 +4,10 @@
     $isActive = $currentSort === $column;
 
     if ($column === 'latest' || $column === 'order') {
-        $url = request()->fullUrlWithQuery(['sort' => null, 'dir' => null]);
+        $url = request()->fullUrlWithQuery(['sort' => null, 'dir' => null, 'page' => null]);
     } else {
         $nextDir = $isActive && $currentDir === 'desc' ? 'asc' : 'desc';
-        $url = request()->fullUrlWithQuery(['sort' => $column, 'dir' => $nextDir]);
+        $url = request()->fullUrlWithQuery(['sort' => $column, 'dir' => $nextDir, 'page' => null]);
     }
 @endphp
 <th @if($isActive) aria-sort="{{ $currentDir === 'asc' ? 'ascending' : 'descending' }}" @endif>

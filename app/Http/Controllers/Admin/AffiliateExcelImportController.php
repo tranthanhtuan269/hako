@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AffiliateExcelImport;
 use App\Models\AffiliateExcelImportItem;
 use App\Support\AffiliateExcelImportProcessor;
+use App\Support\AffiliateExcelImportQueue;
 use App\Support\AffiliateExcelParser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -43,6 +44,7 @@ class AffiliateExcelImportController extends Controller
             'pendingItems' => $pendingItems,
             'recentItems' => $recentItems,
             'pendingCount' => $pendingCount,
+            'queueActive' => AffiliateExcelImportQueue::isDrainActive(),
         ]);
     }
 
@@ -109,53 +111,67 @@ class AffiliateExcelImportController extends Controller
             ->with('success', 'Uploaded “'.$import->original_filename.'” — '.$import->total_items.' store record(s) queued as pending.');
     }
 
-    public function processNext(Request $request, AffiliateExcelImportProcessor $processor): JsonResponse
+    public function processNext(Request $request): JsonResponse
     {
         $options = $this->couponSourceOptions($request);
+        $pendingRemaining = AffiliateExcelImportItem::query()->pending()->count();
 
-        $item = AffiliateExcelImportItem::query()
-            ->pending()
-            ->orderBy('id')
-            ->first();
-
-        if (! $item) {
+        if ($pendingRemaining === 0) {
             return response()->json([
+                'ok' => true,
                 'done' => true,
+                'queued' => false,
                 'pending_remaining' => 0,
                 'message' => 'No pending records left.',
             ]);
         }
 
-        @set_time_limit(180);
-        $result = $processor->begin($item, $options);
-        $pendingRemaining = AffiliateExcelImportItem::query()->pending()->count();
+        AffiliateExcelImportQueue::startDrain($options);
 
         return response()->json([
-            ...$result,
+            'ok' => true,
             'done' => false,
+            'queued' => true,
             'pending_remaining' => $pendingRemaining,
-            'process_step_url' => route('admin.affiliate-excel-import.process-step', $item),
+            'message' => 'Queued background import — one store at a time.',
         ]);
     }
 
-    public function processItem(Request $request, AffiliateExcelImportItem $item, AffiliateExcelImportProcessor $processor): JsonResponse
+    public function processItem(Request $request, AffiliateExcelImportItem $item): JsonResponse
     {
         if ($item->status !== AffiliateExcelImportItem::STATUS_PENDING
-            && $item->status !== AffiliateExcelImportItem::STATUS_FAILED
-            && $item->status !== AffiliateExcelImportItem::STATUS_PROCESSING) {
+            && $item->status !== AffiliateExcelImportItem::STATUS_FAILED) {
             return response()->json([
                 'ok' => false,
                 'message' => 'Only pending/failed records can be processed.',
             ], 422);
         }
 
-        @set_time_limit(180);
-        $result = $processor->begin($item->fresh(), $this->couponSourceOptions($request));
+        $options = $this->couponSourceOptions($request);
+        AffiliateExcelImportQueue::queueSingleItem($item->id, $options);
 
         return response()->json([
-            ...$result,
+            'ok' => true,
+            'queued' => true,
+            'message' => 'Queued store “'.$item->store_name.'” for background import.',
             'pending_remaining' => AffiliateExcelImportItem::query()->pending()->count(),
-            'process_step_url' => route('admin.affiliate-excel-import.process-step', $item),
+        ]);
+    }
+
+    public function queueStatus(): JsonResponse
+    {
+        $pending = AffiliateExcelImportItem::query()->pending()->count();
+        $processing = AffiliateExcelImportItem::query()
+            ->where('status', AffiliateExcelImportItem::STATUS_PROCESSING)
+            ->count();
+
+        return response()->json([
+            'ok' => true,
+            'pending_remaining' => $pending,
+            'processing' => $processing,
+            'queue_jobs' => AffiliateExcelImportQueue::pendingJobCount(),
+            'drain_active' => AffiliateExcelImportQueue::isDrainActive(),
+            'done' => $pending === 0 && $processing === 0 && ! AffiliateExcelImportQueue::isDrainActive(),
         ]);
     }
 
@@ -178,21 +194,12 @@ class AffiliateExcelImportController extends Controller
         ];
     }
 
-    public function processStep(Request $request, AffiliateExcelImportItem $item, AffiliateExcelImportProcessor $processor): JsonResponse
+    public function processStep(Request $request, AffiliateExcelImportItem $item): JsonResponse
     {
-        $data = $request->validate([
-            'step' => ['required', 'string', 'max:50'],
-        ]);
-
-        @set_time_limit(180);
-        $result = $processor->runStep($item->fresh(), $data['step']);
-        $pendingRemaining = AffiliateExcelImportItem::query()->pending()->count();
-
         return response()->json([
-            ...$result,
-            'pending_remaining' => $pendingRemaining,
-            'batch_done' => $pendingRemaining === 0 && ($result['item_done'] ?? false),
-        ]);
+            'ok' => false,
+            'message' => 'Step-by-step HTTP processing is disabled. Use queue import instead.',
+        ], 410);
     }
 
     public function destroyItem(AffiliateExcelImportItem $item): RedirectResponse

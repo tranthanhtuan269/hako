@@ -7,8 +7,7 @@
     <div>
         <h1 style="margin:0;">Auto Import Affiliate (Excel)</h1>
         <p class="form-hint" style="margin:.4rem 0 0;">
-            Upload your signup Excel, review pending stores, then process automatically
-            (detect logo + write content for new stores; append coupons for existing stores).
+            Upload Excel → pending list → <strong>Process pending</strong> chạy nền qua queue (từng store một, không giữ PHP-FPM).
         </p>
     </div>
     <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
@@ -50,8 +49,9 @@
                 class="btn btn-primary"
                 id="process-all-btn"
                 data-process-url="{{ route('admin.affiliate-excel-import.process-next') }}"
+                data-status-url="{{ route('admin.affiliate-excel-import.queue-status') }}"
                 @disabled($pendingCount < 1)
-            >Process pending</button>
+            >Process pending (queue)</button>
             @if($pendingCount > 0)
                 <form method="POST" action="{{ route('admin.affiliate-excel-import.clear-pending') }}" onsubmit="return confirm('Clear all pending records?');">
                     @csrf
@@ -603,92 +603,67 @@
         return data;
     }
 
-    async function runSteps(session) {
-        let next = session.next_step;
-        let stepUrl = session.process_step_url;
-        let guard = 0;
-
-        while (next && guard < 20) {
-            guard += 1;
-            const steps = (session.steps || []).map((s) =>
-                s.key === next ? { ...s, status: 'running', detail: 'Running…' } : s
-            );
-            renderSteps(steps);
-
-            const result = await postJson(stepUrl, { step: next });
-            session.steps = result.steps || session.steps;
-            renderSteps(session.steps);
-
-            if (!result.ok) {
-                throw new Error(result.message || 'Step failed');
-            }
-
-            if (typeof result.pending_remaining === 'number' && pendingLabel) {
-                pendingLabel.textContent = String(result.pending_remaining);
-            }
-
-            if (result.item_done) {
-                return result;
-            }
-
-            next = result.next_step;
+    async function pollQueueStatus(statusUrl) {
+        const res = await fetch(statusUrl, {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            throw new Error(data.message || 'Could not read queue status');
         }
-
-        return session;
+        return data;
     }
 
-    async function processBatch(startUrl) {
+    async function processBatch(startUrl, statusUrl) {
         if (running) return;
         const couponOptions = selectedCouponOptions();
         setBusy(true);
         openModal();
         historyList.innerHTML = '';
         historyWrap.hidden = true;
+        storeNameEl.textContent = 'Queue';
+        storeMetaEl.textContent = '';
+        stepsEl.innerHTML = '';
         subtitleEl.textContent = couponOptions.include_detected_coupons
-            ? 'Mode: Excel + detected coupons'
-            : 'Mode: Excel coupons only';
-
-        let processed = 0;
-        let failed = 0;
-        let guard = 0;
+            ? 'Mode: Excel + detected coupons — queue worker'
+            : 'Mode: Excel only — queue worker';
 
         try {
-            while (guard < 500) {
-                guard += 1;
-                const session = await postJson(startUrl, couponOptions);
+            const queued = await postJson(startUrl, couponOptions);
+            if (!queued.ok) {
+                throw new Error(queued.message || 'Could not start queue');
+            }
 
-                if (session.done || !session.ok || !session.next_step) {
-                    if (session.done || session.pending_remaining === 0) {
-                        break;
-                    }
-                    if (!session.ok) {
-                        failed += 1;
-                        appendHistory((session.store_name || 'Store') + ': ' + (session.message || 'Failed'), false);
-                        continue;
-                    }
-                    break;
+            appendHistory(queued.message || 'Queue started', true);
+
+            let guard = 0;
+            while (guard < 3600) {
+                guard += 1;
+                await new Promise((r) => setTimeout(r, 2500));
+                const status = await pollQueueStatus(statusUrl);
+
+                if (typeof status.pending_remaining === 'number' && pendingLabel) {
+                    pendingLabel.textContent = String(status.pending_remaining);
                 }
 
-                processed += 1;
                 if (batchEl) {
                     batchEl.hidden = false;
-                    batchEl.textContent = 'Store #' + processed + ' · pending ' + (session.pending_remaining ?? '—');
+                    batchEl.textContent = 'Pending ' + status.pending_remaining
+                        + ' · processing ' + (status.processing || 0)
+                        + ' · jobs ' + (status.queue_jobs || 0);
                 }
 
-                showStore(session);
-                const result = await runSteps(session);
-                appendHistory(
-                    (result.store_name || session.store_name) + ': ' + (result.message || 'Done'),
-                    true
-                );
+                subtitleEl.textContent = status.drain_active
+                    ? 'Background import running…'
+                    : (status.pending_remaining > 0 ? 'Waiting for queue worker…' : 'Idle');
 
-                if (result.batch_done || result.pending_remaining === 0) {
+                if (status.done) {
                     break;
                 }
             }
 
-            subtitleEl.textContent = 'Batch finished.';
-            enableClose(`Done. Processed ${processed} store(s)` + (failed ? `, ${failed} failed` : '') + '.');
+            subtitleEl.textContent = 'Queue drain finished.';
+            enableClose('Import queue finished. Reload to refresh the table.');
         } catch (err) {
             subtitleEl.textContent = 'Stopped with an error.';
             appendHistory(String(err.message || err), false);
@@ -698,7 +673,7 @@
         }
     }
 
-    async function processOne(startUrl) {
+    async function processOne(startUrl, statusUrl) {
         if (running) return;
         const couponOptions = selectedCouponOptions();
         setBusy(true);
@@ -706,22 +681,28 @@
         historyList.innerHTML = '';
         historyWrap.hidden = true;
         if (batchEl) batchEl.hidden = true;
-        subtitleEl.textContent = couponOptions.include_detected_coupons
-            ? 'Mode: Excel + detected coupons'
-            : 'Mode: Excel coupons only';
+        subtitleEl.textContent = 'Single store — queued';
 
         try {
-            const session = await postJson(startUrl, couponOptions);
-            if (!session.ok) {
-                throw new Error(session.message || 'Could not start processing');
+            const queued = await postJson(startUrl, couponOptions);
+            if (!queued.ok) {
+                throw new Error(queued.message || 'Could not queue store');
             }
-            showStore(session);
-            const result = await runSteps(session);
-            appendHistory((result.store_name || session.store_name) + ': ' + (result.message || 'Done'), true);
-            subtitleEl.textContent = 'Store finished.';
-            enableClose(result.message || 'Done');
+            appendHistory(queued.message || 'Queued', true);
+
+            let guard = 0;
+            while (guard < 600) {
+                guard += 1;
+                await new Promise((r) => setTimeout(r, 2500));
+                const status = await pollQueueStatus(statusUrl);
+                if (status.done || (status.pending_remaining === 0 && status.processing === 0 && status.queue_jobs === 0)) {
+                    break;
+                }
+                subtitleEl.textContent = 'Worker processing… pending ' + status.pending_remaining;
+            }
+
+            enableClose('Store job finished (check Recently processed).');
         } catch (err) {
-            subtitleEl.textContent = 'Stopped with an error.';
             appendHistory(String(err.message || err), false);
             enableClose(String(err.message || err));
         } finally {
@@ -729,12 +710,14 @@
         }
     }
 
+    const statusUrl = processAllBtn?.dataset.statusUrl;
+
     processAllBtn?.addEventListener('click', () => {
-        processBatch(processAllBtn.dataset.processUrl);
+        processBatch(processAllBtn.dataset.processUrl, statusUrl);
     });
 
     document.querySelectorAll('.js-process-one').forEach((btn) => {
-        btn.addEventListener('click', () => processOne(btn.dataset.url));
+        btn.addEventListener('click', () => processOne(btn.dataset.url, statusUrl));
     });
 })();
 </script>

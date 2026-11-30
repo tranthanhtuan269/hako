@@ -310,9 +310,12 @@ final class AffiliateExcelImportProcessor
      *     was_existing_store: bool
      * }
      */
-    public function processItem(AffiliateExcelImportItem $item): array
+    /**
+     * @param  array{include_detected_coupons?: bool}  $options
+     */
+    public function processItem(AffiliateExcelImportItem $item, array $options = []): array
     {
-        $begin = $this->begin($item);
+        $begin = $this->begin($item, $options);
 
         if (! $begin['ok']) {
             return [
@@ -740,7 +743,20 @@ final class AffiliateExcelImportProcessor
             );
         }
 
-        $mode = ! empty($workspace['was_existing']) ? 'Existing store updated' : 'New store created';
+        $isUpdate = ! empty($workspace['was_existing']);
+        $post = Post::query()
+            ->where('store_id', $store->id)
+            ->orderByDesc('id')
+            ->first();
+
+        MetaSocial::dispatchIfEnabled(
+            MetaSocial::SOURCE_IMPORT,
+            $store,
+            $post,
+            isUpdate: $isUpdate,
+        );
+
+        $mode = $isUpdate ? 'Existing store updated' : 'New store created';
 
         return $mode.' — '.(int) ($workspace['coupons_added'] ?? 0).' coupon(s).';
     }

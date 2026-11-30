@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Support\PublicImage;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -138,6 +139,6 @@ class User extends Authenticatable
             return $this->author_avatar;
         }
 
-        return asset('storage/' . ltrim($this->author_avatar, '/'));
+        return PublicImage::url($this->author_avatar) ?? asset('storage/' . ltrim($this->author_avatar, '/'));
     }
 }

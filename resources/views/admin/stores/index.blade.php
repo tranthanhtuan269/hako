@@ -8,7 +8,7 @@
         <h1 style="margin:0;">Stores</h1>
         <p class="form-hint" style="margin:.35rem 0 0;">
             @if(($sort ?? 'order') === 'order')
-                Drag rows to set display order on the public <a href="{{ route('stores.index') }}" target="_blank" rel="noopener">/stores</a> page. Top rows appear first.
+                Drag rows on this page to set display order on the public <a href="{{ route('stores.index') }}" target="_blank" rel="noopener">/stores</a> page. Top rows appear first.
             @else
                 Sorted view — click <strong>Page order</strong> to restore drag-and-drop display order.
             @endif
@@ -92,7 +92,7 @@
                     <form action="{{ route('admin.stores.toggle-home-pin', $store) }}" method="POST" style="display:inline;">
                         @csrf
                         @method('PATCH')
-                        @foreach(request()->only(['q', 'sort', 'dir', 'date']) as $key => $value)
+                        @foreach(request()->only(['q', 'sort', 'dir', 'date', 'page']) as $key => $value)
                             @if(filled($value))
                                 <input type="hidden" name="{{ $key }}" value="{{ $value }}">
                             @endif
@@ -132,6 +132,7 @@
     </tbody>
 </table>
 </div>
+{{ $stores->links() }}
 
 @include('partials.table-actions-assets')
 @endsection
