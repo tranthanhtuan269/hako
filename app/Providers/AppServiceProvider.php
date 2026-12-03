@@ -32,6 +32,8 @@ class AppServiceProvider extends ServiceProvider
             $siteBrandShowText = SiteBranding::hasCustomBrandText();
             $siteName = SiteBranding::resolvedName();
             $siteTagline = SiteBranding::resolvedTagline();
+            $siteTitle = SiteBranding::resolvedTitle();
+            $siteDescription = SiteBranding::resolvedDescription();
             $siteDisplayName = SiteBranding::customName();
             $siteDisplayTagline = SiteBranding::customTagline();
             $siteHomeH1 = SiteBranding::resolvedHomeH1();
@@ -49,6 +51,8 @@ class AppServiceProvider extends ServiceProvider
             $siteBrandShowText = false;
             $siteName = config('site.name');
             $siteTagline = config('site.tagline');
+            $siteTitle = config('site.title');
+            $siteDescription = config('site.description');
             $siteDisplayName = null;
             $siteDisplayTagline = null;
             $siteHomeH1 = config('site.name');
@@ -72,6 +76,8 @@ class AppServiceProvider extends ServiceProvider
             'siteFooterSubTagline' => $siteFooterSubTagline,
             'siteFooterDescriptionTagline' => $siteFooterDescriptionTagline,
             'siteBrandShowText' => $siteBrandShowText,
+            'siteTitle' => $siteTitle,
+            'siteDescription' => $siteDescription,
             'siteDisplayName' => $siteDisplayName,
             'siteDisplayTagline' => $siteDisplayTagline,
             'siteUrl' => rtrim(config('site.url'), '/'),

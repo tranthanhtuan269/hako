@@ -15,6 +15,10 @@ final class SiteBranding
 
     private const TAGLINE_KEY = 'site_display_tagline';
 
+    private const TITLE_KEY = 'site_title';
+
+    private const DESCRIPTION_KEY = 'site_description';
+
     private const HOME_H1_KEY = 'site_home_h1';
 
     private const HOME_SUB_H1_KEY = 'site_home_sub_h1';
@@ -120,6 +124,20 @@ final class SiteBranding
         return self::customName() !== null || self::customTagline() !== null;
     }
 
+    public static function customTitle(): ?string
+    {
+        $value = trim((string) SiteSetting::get(self::TITLE_KEY, ''));
+
+        return $value !== '' ? $value : null;
+    }
+
+    public static function customDescription(): ?string
+    {
+        $value = trim((string) SiteSetting::get(self::DESCRIPTION_KEY, ''));
+
+        return $value !== '' ? $value : null;
+    }
+
     public static function homeH1(): ?string
     {
         $value = trim((string) SiteSetting::get(self::HOME_H1_KEY, ''));
@@ -170,6 +188,16 @@ final class SiteBranding
     public static function resolvedTagline(): string
     {
         return self::customTagline() ?? (string) config('site.tagline');
+    }
+
+    public static function resolvedTitle(): string
+    {
+        return self::customTitle() ?? (string) config('site.title');
+    }
+
+    public static function resolvedDescription(): string
+    {
+        return self::customDescription() ?? (string) config('site.description');
     }
 
     public static function resolvedHomeH1(): string
@@ -236,6 +264,16 @@ final class SiteBranding
     public static function setCustomTagline(?string $tagline): void
     {
         SiteSetting::set(self::TAGLINE_KEY, trim((string) $tagline));
+    }
+
+    public static function setCustomTitle(?string $title): void
+    {
+        SiteSetting::set(self::TITLE_KEY, trim((string) $title));
+    }
+
+    public static function setCustomDescription(?string $description): void
+    {
+        SiteSetting::set(self::DESCRIPTION_KEY, trim((string) $description));
     }
 
     public static function setHomeH1(?string $value): void

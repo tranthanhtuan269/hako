@@ -17,6 +17,8 @@ class BrandingController extends Controller
             'faviconUrl' => SiteBranding::faviconUrl(),
             'customName' => SiteBranding::customName(),
             'customTagline' => SiteBranding::customTagline(),
+            'customTitle' => SiteBranding::customTitle(),
+            'customDescription' => SiteBranding::customDescription(),
             'homeH1' => SiteBranding::homeH1(),
             'homeSubH1' => SiteBranding::homeSubH1(),
             'heroSubtitle' => SiteBranding::heroSubtitle(),
@@ -44,6 +46,8 @@ class BrandingController extends Controller
             'remove_favicon' => ['nullable', 'boolean'],
             'site_name' => ['nullable', 'string', 'max:120'],
             'site_tagline' => ['nullable', 'string', 'max:200'],
+            'site_title' => ['nullable', 'string', 'max:120'],
+            'site_description' => ['nullable', 'string', 'max:200'],
             'home_h1' => ['nullable', 'string', 'max:180'],
             'home_sub_h1' => ['nullable', 'string', 'max:200'],
             'hero_subtitle' => ['nullable', 'string', 'max:320'],
@@ -77,6 +81,8 @@ class BrandingController extends Controller
         SiteBranding::setSocialUrls($validated['social'] ?? []);
         SiteBranding::setCustomName($validated['site_name'] ?? '');
         SiteBranding::setCustomTagline($validated['site_tagline'] ?? '');
+        SiteBranding::setCustomTitle($validated['site_title'] ?? '');
+        SiteBranding::setCustomDescription($validated['site_description'] ?? '');
         SiteBranding::setHomeH1($validated['home_h1'] ?? '');
         SiteBranding::setHomeSubH1($validated['home_sub_h1'] ?? '');
         SiteBranding::setHeroSubtitle($validated['hero_subtitle'] ?? '');

@@ -33,19 +33,40 @@
             @error('site_name')<p class="form-error">{{ $message }}</p>@enderror
         </div>
 
-        <div class="form-group">
-            <label for="site_tagline">Slogan</label>
-            <input
-                type="text"
-                id="site_tagline"
-                name="site_tagline"
-                value="{{ old('site_tagline', $customTagline) }}"
-                maxlength="200"
-                placeholder="{{ config('site.tagline') }}"
-            >
-            <p class="form-hint">Short tagline under the site name in the header. Leave both fields blank for logo-only display.</p>
-            @error('site_tagline')<p class="form-error">{{ $message }}</p>@enderror
-        </div>
+<div class="form-group">
+    <label for="site_tagline">Slogan</label>
+    <input
+        type="text"
+        id="site_tagline"
+        name="site_tagline"
+        value="{{ old('site_tagline', $customTagline) }}"
+        maxlength="200"
+        placeholder="{{ config('site.tagline') }}"
+    >
+    <p class="form-hint">Short tagline under the site name in the header. Leave both fields blank for logo-only display.</p>
+    @error('site_tagline')<p class="form-error">{{ $message }}</p>@enderror
+</div>
+
+<div class="form-group">
+    <label for="site_title">Title</label>
+    <input type="text" id="site_title" name="site_title" value="{{ old('site_title', $customTitle) }}" maxlength="120" placeholder="{{ config('site.title') }}">
+    <p class="form-hint">Shown in the browser tab and search results. Leave blank to use the site name.</p>
+    @error('site_title')<p class="form-error">{{ $message }}</p>@enderror
+</div>
+
+<div class="form-group">
+    <label for="site_description">Description</label>
+    <input
+        type="text"
+        id="site_description"
+        name="site_description"
+        value="{{ old('site_description', $customDescription) }}"
+        maxlength="200"
+        placeholder="{{ config('site.description') }}"
+    >
+    <p class="form-hint">Shown in the browser tab and search results. Leave blank to use the site name.</p>
+    @error('site_description')<p class="form-error">{{ $message }}</p>@enderror
+</div>
 
         <div class="branding-header-preview" id="branding-header-preview">
             <span class="form-hint branding-preview-label">Header preview</span>

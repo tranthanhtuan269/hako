@@ -25,7 +25,42 @@ class PostAffiliateContentTest extends TestCase
         $this->assertStringContainsString('https://go.example.com/click?id=123', $out);
         $this->assertStringNotContainsString('https://www.nike.com/t/air-max', $out);
         $this->assertStringContainsString('/stores/nike', $out);
-        $this->assertStringContainsString('rel="nofollow sponsored"', $out);
+        $this->assertStringContainsString('rel="sponsored nofollow"', $out);
+        $this->assertStringContainsString('target="_blank"', $out);
+    }
+
+    public function test_stamps_existing_affiliate_url_anchors_without_rewriting_href(): void
+    {
+        $store = new Store([
+            'name' => 'Nike',
+            'slug' => 'nike',
+            'website' => 'https://www.nike.com',
+            'affiliate_url' => 'https://go.example.com/click?id=123',
+        ]);
+
+        $html = '<p><a href="https://go.example.com/click?id=123">Shop now</a></p>';
+
+        $out = PostAffiliateContent::embed($html, $store);
+
+        $this->assertStringContainsString('href="https://go.example.com/click?id=123"', $out);
+        $this->assertStringContainsString('rel="sponsored nofollow"', $out);
+        $this->assertStringContainsString('target="_blank"', $out);
+    }
+
+    public function test_stamps_merchant_links_with_ref_tracking(): void
+    {
+        $store = new Store([
+            'name' => 'Ssimder',
+            'slug' => 'ssimder',
+            'website' => 'https://www.ssimder.com',
+            'affiliate_url' => 'https://www.ssimder.com/?ref=ihwiqspt',
+        ]);
+
+        $html = '<p><a href="https://www.ssimder.com/products/sd-4050?ref=ihwiqspt">SD-4050</a></p>';
+
+        $out = PostAffiliateContent::embed($html, $store);
+
+        $this->assertStringContainsString('rel="sponsored nofollow"', $out);
         $this->assertStringContainsString('target="_blank"', $out);
     }
 

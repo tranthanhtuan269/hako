@@ -350,7 +350,7 @@ final class PublicImage
 
     private static function downloadBinary(string $url): ?string
     {
-        if (! filter_var($url, FILTER_VALIDATE_URL)) {
+        if (! RemoteUrlGuard::isSafeHttpUrl($url)) {
             return null;
         }
 

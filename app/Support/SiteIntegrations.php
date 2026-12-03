@@ -3,10 +3,14 @@
 namespace App\Support;
 
 use App\Models\SiteSetting;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 final class SiteIntegrations
 {
     private const GEMINI_KEY = 'gemini_api_key';
+
+    private const BLOG_API_KEY_HASH = 'blog_api_key_hash';
 
     private const SCAN_SITE_KEY = 'scan_site';
 
@@ -160,6 +164,44 @@ final class SiteIntegrations
     public static function clearGeminiApiKey(): void
     {
         SiteSetting::set(self::GEMINI_KEY, '');
+    }
+
+    public static function blogApiKeyConfigured(): bool
+    {
+        return filled(trim((string) SiteSetting::get(self::BLOG_API_KEY_HASH, '')));
+    }
+
+    public static function verifyBlogApiKey(?string $plain): bool
+    {
+        $plain = trim((string) $plain);
+        $hash = trim((string) SiteSetting::get(self::BLOG_API_KEY_HASH, ''));
+
+        if ($plain === '' || $hash === '') {
+            return false;
+        }
+
+        return Hash::check($plain, $hash);
+    }
+
+    public static function setBlogApiKey(?string $plain): void
+    {
+        $plain = trim((string) $plain);
+
+        if ($plain === '') {
+            return;
+        }
+
+        SiteSetting::set(self::BLOG_API_KEY_HASH, Hash::make($plain));
+    }
+
+    public static function clearBlogApiKey(): void
+    {
+        SiteSetting::set(self::BLOG_API_KEY_HASH, '');
+    }
+
+    public static function generateBlogApiKey(): string
+    {
+        return Str::random(48);
     }
 
     public static function setScanSite(?string $value): void

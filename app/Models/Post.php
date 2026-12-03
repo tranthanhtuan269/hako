@@ -22,6 +22,8 @@ class Post extends Model
         'title',
         'slug',
         'excerpt',
+        'category',
+        'tags',
         'content',
         'meta_title',
         'meta_description',
@@ -38,6 +40,7 @@ class Post extends Model
         'published_at' => 'datetime',
         'is_published' => 'boolean',
         'is_pinned_home' => 'boolean',
+        'tags' => 'array',
     ];
 
     protected static function booted(): void

@@ -68,5 +68,6 @@ class Kernel extends HttpKernel
         'noindex' => \App\Http\Middleware\PreventSearchIndexing::class,
         'admin' => \App\Http\Middleware\EnsureUserIsAdmin::class,
         'affiliate.enabled' => \App\Http\Middleware\EnsureAffiliateProgramEnabled::class,
+        'blog.api' => \App\Http\Middleware\AuthenticateBlogApiKey::class,
     ];
 }

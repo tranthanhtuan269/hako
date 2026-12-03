@@ -20,6 +20,9 @@ class IntegrationsController extends Controller
             'allowReimportExistingStores' => SiteImportSettings::allowReimportExistingStores(),
             'couponRedirectFlow' => SiteCouponRedirect::flow(),
             'couponRedirectOptions' => SiteCouponRedirect::options(),
+            'blogApiConfigured' => SiteIntegrations::blogApiKeyConfigured(),
+            'blogApiKeyPlain' => session('blog_api_key_plain'),
+            'blogApiBaseUrl' => rtrim((string) config('site.url', config('app.url')), '/'),
         ]);
     }
 
@@ -30,6 +33,8 @@ class IntegrationsController extends Controller
             'clear_gemini_api_key' => ['nullable', 'boolean'],
             'import_allow_reimport_existing_stores' => ['nullable', 'boolean'],
             'coupon_redirect_flow' => ['required', 'in:close,copy,both'],
+            'blog_api_key' => ['nullable', 'string', 'min:32', 'max:255'],
+            'clear_blog_api_key' => ['nullable', 'boolean'],
         ]);
 
         if ($request->boolean('clear_gemini_api_key')) {
@@ -44,8 +49,25 @@ class IntegrationsController extends Controller
 
         SiteCouponRedirect::setFlow($validated['coupon_redirect_flow']);
 
-        return redirect()
+        $savedBlogKey = null;
+
+        if ($request->boolean('clear_blog_api_key')) {
+            SiteIntegrations::clearBlogApiKey();
+        } elseif (filled($validated['blog_api_key'] ?? null)) {
+            SiteIntegrations::setBlogApiKey($validated['blog_api_key']);
+            $savedBlogKey = $validated['blog_api_key'];
+        }
+
+        $redirect = redirect()
             ->route('admin.integrations.index')
-            ->with('success', 'Integration settings saved.');
+            ->with('success', filled($savedBlogKey)
+                ? 'Integration settings saved. Copy your Blog API key below if you have not stored it yet.'
+                : 'Integration settings saved.');
+
+        if ($savedBlogKey !== null) {
+            $redirect->with('blog_api_key_plain', $savedBlogKey);
+        }
+
+        return $redirect;
     }
 }

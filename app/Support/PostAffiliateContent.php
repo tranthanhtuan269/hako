@@ -66,6 +66,7 @@ final class PostAffiliateContent
 
         $affiliateUrl = (string) $store->affiliate_url;
         $html = self::rewriteMerchantAnchors($html, $store, $affiliateUrl);
+        $html = self::stampAffiliateLinkAttributes($html, $store, $affiliateUrl);
 
         if (! str_contains($html, $affiliateUrl) && ! self::htmlHasMerchantTracking($html, $affiliateUrl)) {
             $html = self::injectAffiliateParagraph($html, $store->name, $affiliateUrl);
@@ -136,24 +137,137 @@ final class PostAffiliateContent
                 $tracked = self::trackedHref($store, $destination);
                 $before = $matches[1];
                 $after = $matches[4];
-                $attrs = trim($before.' '.$after);
-
-                if (! preg_match('/\srel=/i', $attrs)) {
-                    $attrs .= ' rel="nofollow sponsored"';
-                } elseif (! preg_match('/\b(sponsored|nofollow)\b/i', $attrs)) {
-                    $attrs = preg_replace('/\srel=(["\'])([^"\']*)\1/i', ' rel="$2 nofollow sponsored"', $attrs) ?? $attrs;
-                }
-
-                if (preg_match('/\starget=/i', $attrs)) {
-                    $attrs = preg_replace('/\starget=(["\'])[^"\']*\1/i', ' target="_blank"', $attrs) ?? $attrs;
-                } else {
-                    $attrs .= ' target="_blank"';
-                }
+                $attrs = self::ensureSponsoredNofollowTarget(trim($before.' '.$after));
 
                 return '<a'.self::normalizeAttrSpacing($attrs).' href="'.e($tracked).'">';
             },
             $html
         ) ?? $html;
+    }
+
+    private static function stampAffiliateLinkAttributes(string $html, Store $store, string $affiliateUrl): string
+    {
+        $merchantHosts = self::merchantHosts($store);
+        $ownHosts = self::ownHosts();
+        $tracking = self::merchantTrackingParams($affiliateUrl);
+
+        return preg_replace_callback(
+            '/<a\s+([^>]*?)href=(["\'])([^"\']+)\2([^>]*)>/i',
+            function (array $matches) use ($store, $affiliateUrl, $merchantHosts, $ownHosts, $tracking): string {
+                $href = html_entity_decode($matches[3], ENT_QUOTES | ENT_HTML5);
+
+                if (! self::isAffiliateArticleHref($href, $affiliateUrl, $merchantHosts, $ownHosts, $tracking, $store)) {
+                    return $matches[0];
+                }
+
+                $original = $matches[0];
+
+                if (preg_match('/\starget\s*=\s*["\']_blank["\']/i', $original)
+                    && preg_match('/\srel\s*=\s*["\'][^"\']*\bsponsored\b/i', $original)
+                    && preg_match('/\srel\s*=\s*["\'][^"\']*\bnofollow\b/i', $original)) {
+                    return $original;
+                }
+
+                $before = $matches[1];
+                $after = $matches[4];
+                $attrs = self::ensureSponsoredNofollowTarget(trim($before.' '.$after));
+                $quote = $matches[2];
+
+                return '<a'.self::normalizeAttrSpacing($attrs).' href='.$quote.e($matches[3]).$quote.'>';
+            },
+            $html
+        ) ?? $html;
+    }
+
+    /**
+     * @param  list<string>  $merchantHosts
+     * @param  list<string>  $ownHosts
+     * @param  array<string, string>  $tracking
+     */
+    private static function isAffiliateArticleHref(
+        string $href,
+        string $affiliateUrl,
+        array $merchantHosts,
+        array $ownHosts,
+        array $tracking,
+        Store $store,
+    ): bool {
+        $href = trim($href);
+
+        if ($href === '' || str_starts_with($href, '#') || str_starts_with($href, 'mailto:') || str_starts_with($href, 'tel:') || str_starts_with($href, 'javascript:')) {
+            return false;
+        }
+
+        if (self::urlsMatch($href, $affiliateUrl)) {
+            return true;
+        }
+
+        if ($tracking !== [] && self::hrefHasMerchantTracking($href, $tracking)) {
+            return true;
+        }
+
+        if (self::shouldRewriteHref($href, $affiliateUrl, $merchantHosts, $ownHosts, $store)) {
+            return true;
+        }
+
+        $affiliateHost = Store::normalizeMerchantHost($affiliateUrl);
+        $hrefHost = Store::normalizeMerchantHost($href);
+
+        return $affiliateHost !== null
+            && $hrefHost !== null
+            && $hrefHost === $affiliateHost
+            && ! in_array($hrefHost, $ownHosts, true);
+    }
+
+    /**
+     * @param  array<string, string>  $tracking
+     */
+    private static function hrefHasMerchantTracking(string $href, array $tracking): bool
+    {
+        if ($tracking === [] || ! preg_match('#^https?://#i', $href)) {
+            return false;
+        }
+
+        $parsed = parse_url($href);
+
+        if (empty($parsed['query'])) {
+            return false;
+        }
+
+        parse_str($parsed['query'], $params);
+
+        foreach ($tracking as $key => $value) {
+            if (isset($params[$key]) && (string) $params[$key] === $value) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function ensureSponsoredNofollowTarget(string $attrs): string
+    {
+        if (preg_match('/\starget=/i', $attrs)) {
+            $attrs = preg_replace('/\starget=(["\'])[^"\']*\1/i', ' target="_blank"', $attrs) ?? $attrs;
+        } else {
+            $attrs .= ' target="_blank"';
+        }
+
+        if (! preg_match('/\srel=/i', $attrs)) {
+            return $attrs.' rel="sponsored nofollow"';
+        }
+
+        return preg_replace_callback(
+            '/\srel=(["\'])([^"\']*)\1/i',
+            static function (array $match): string {
+                $parts = preg_split('/\s+/', strtolower(trim($match[2]))) ?: [];
+                $parts = array_values(array_unique(array_merge($parts, ['sponsored', 'nofollow'])));
+
+                return ' rel="sponsored nofollow"';
+            },
+            $attrs,
+            1
+        ) ?? $attrs.' rel="sponsored nofollow"';
     }
 
     /**
@@ -447,7 +561,7 @@ final class PostAffiliateContent
     private static function injectAffiliateParagraph(string $html, string $storeName, string $affiliateUrl): string
     {
         $paragraph = '<p>Shop at <strong>'.e($storeName).'</strong> through our '
-            .'<a href="'.e($affiliateUrl).'" rel="nofollow sponsored" target="_blank">affiliate link</a>.</p>';
+            .'<a href="'.e($affiliateUrl).'" rel="sponsored nofollow" target="_blank">affiliate link</a>.</p>';
 
         if (preg_match('/<\/p>/i', $html, $match, PREG_OFFSET_CAPTURE)) {
             $position = $match[0][1] + strlen($match[0][0]);

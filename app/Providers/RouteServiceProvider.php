@@ -28,6 +28,12 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
+        RateLimiter::for('blog-api', function (Request $request) {
+            $key = trim((string) $request->header('X-API-Key', ''));
+
+            return Limit::perMinute(30)->by($key !== '' ? 'blog-api:'.$key : $request->ip());
+        });
+
         $this->routes(function () {
             Route::middleware('api')
                 ->prefix('api')
