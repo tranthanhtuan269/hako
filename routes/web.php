@@ -122,6 +122,7 @@ Route::middleware(['auth', 'admin', 'noindex'])->prefix('admin')->name('admin.')
     Route::put('stores/{store}/coupons/sort-order', [AdminStoreController::class, 'updateCouponsSortOrder'])->name('stores.coupons.sort-order');
     Route::put('stores/{store}/coupons/{coupon}', [AdminStoreController::class, 'updateCoupon'])->name('stores.coupons.update');
     Route::patch('stores/{store}/home-pin', [AdminStoreController::class, 'toggleHomePin'])->name('stores.toggle-home-pin');
+    Route::patch('stores/{store}/redirect-affiliate', [AdminStoreController::class, 'toggleRedirectToAffiliate'])->name('stores.toggle-redirect-affiliate');
     Route::patch('stores/{store}/ads-listed', [AdminStoreController::class, 'toggleAdsListed'])->name('stores.toggle-ads-listed');
     Route::patch('stores/bulk-destroy', [AdminStoreController::class, 'bulkDestroy'])->name('stores.bulk-destroy');
     Route::resource('stores', AdminStoreController::class)->except(['show']);

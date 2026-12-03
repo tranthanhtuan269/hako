@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Post;
+use App\Support\AffiliateRefRedirect;
 use App\Support\ScrollCouponPopup;
 use App\Support\ThemeManager;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -31,9 +33,14 @@ class BlogController extends Controller
         ]);
     }
 
-    public function show(string $slug): View
+    public function show(Request $request, string $slug): View|RedirectResponse
     {
         $post = Post::published()->with(['user', 'store.category'])->where('slug', $slug)->firstOrFail();
+
+        if ($redirect = AffiliateRefRedirect::to($request, $post->resolveStore()?->affiliate_url)) {
+            return $redirect;
+        }
+
         $post->incrementViews();
 
         $related = Post::published()

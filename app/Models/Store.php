@@ -26,6 +26,7 @@ class Store extends Model
         'logo',
         'website',
         'affiliate_url',
+        'redirect_to_affiliate',
         'description',
         'category_id',
         'sort_order',
@@ -40,6 +41,7 @@ class Store extends Model
     ];
 
     protected $casts = [
+        'redirect_to_affiliate' => 'boolean',
         'is_active' => 'boolean',
         'is_pinned_home' => 'boolean',
         'is_listed_ads' => 'boolean',

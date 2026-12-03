@@ -218,6 +218,23 @@ class StoreController extends Controller
         return back()->with('success', "{$store->name} pinned to homepage.");
     }
 
+    public function toggleRedirectToAffiliate(Store $store): RedirectResponse
+    {
+        $store->update([
+            'redirect_to_affiliate' => ! $store->redirect_to_affiliate,
+        ]);
+
+        $enabled = (bool) $store->redirect_to_affiliate;
+
+        if ($enabled && ! filled($store->affiliate_url)) {
+            return back()->with('success', "{$store->name} will redirect to its affiliate link once an affiliate URL is saved.");
+        }
+
+        return back()->with('success', $enabled
+            ? "{$store->name} store page now redirects to the affiliate link."
+            : "{$store->name} store page no longer redirects to the affiliate link.");
+    }
+
     public function toggleAdsListed(Request $request, Store $store): JsonResponse|RedirectResponse
     {
         $store->update([

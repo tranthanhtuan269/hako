@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\SiteSetting;
+use App\Support\AffiliateRefRedirect;
 use App\Support\ScrollCouponPopup;
 use App\Support\ThemeManager;
 use App\Models\Store;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -31,12 +33,21 @@ class StoreController extends Controller
         return view(ThemeManager::view('stores.index'), compact('stores', 'q'));
     }
 
-    public function show(Request $request, string $slug): View
+    public function show(Request $request, string $slug): View|RedirectResponse
     {
         $store = Store::with('category')
             ->where('slug', $slug)
             ->active()
             ->firstOrFail();
+
+        if ($store->redirect_to_affiliate) {
+            if ($redirect = AffiliateRefRedirect::away($store->affiliate_url)) {
+                return $redirect;
+            }
+        } elseif ($redirect = AffiliateRefRedirect::to($request, $store->affiliate_url)) {
+            return $redirect;
+        }
+
         $store->incrementViews();
 
         $offerType = $request->get('type');

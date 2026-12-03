@@ -67,6 +67,7 @@
                 <th>Logo</th>
                 @include('partials.table-sort-th', ['column' => 'name', 'label' => 'Name', 'currentSort' => $sort ?? 'order', 'currentDir' => $dir ?? 'desc'])
                 <th>Home</th>
+                <th>Affiliate</th>
                 <th>On /stores</th>
                 @include('partials.table-sort-th', ['column' => 'coupons', 'label' => 'Coupons', 'currentSort' => $sort ?? 'order', 'currentDir' => $dir ?? 'desc'])
                 <th>Day</th>
@@ -116,6 +117,25 @@
                             </button>
                         </form>
                     </td>
+                    <td>
+                        <form action="{{ route('admin.stores.toggle-redirect-affiliate', $store) }}" method="POST" style="display:inline;">
+                            @csrf
+                            @method('PATCH')
+                            @foreach(request()->only(['q', 'sort', 'dir', 'date']) as $key => $value)
+                                @if(filled($value))
+                                    <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                                @endif
+                            @endforeach
+                            <button
+                                type="submit"
+                                class="btn btn-sm {{ $store->redirect_to_affiliate ? 'btn-primary' : 'btn-outline' }}"
+                                title="{{ $store->redirect_to_affiliate ? 'Store page redirects to the affiliate link. Click to turn off.' : 'Store page stays on this site. Click to redirect visitors to the affiliate link.' }}"
+                                aria-pressed="{{ $store->redirect_to_affiliate ? 'true' : 'false' }}"
+                            >
+                                {{ $store->redirect_to_affiliate ? 'Redirect on' : 'Redirect off' }}
+                            </button>
+                        </form>
+                    </td>
                     <td>{{ $store->show_on_stores ? 'Yes' : 'No' }}</td>
                     <td>
                         <button
@@ -145,7 +165,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="15">
+                    <td colspan="16">
                         @if(filled($q ?? null))
                             No stores match your search.
                         @else
