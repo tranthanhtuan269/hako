@@ -19,6 +19,10 @@ final class SiteBranding
 
     private const DESCRIPTION_KEY = 'site_description';
 
+    private const OG_TITLE_KEY = 'site_og_title';
+
+    private const OG_DESCRIPTION_KEY = 'site_og_description';   
+
     private const HOME_H1_KEY = 'site_home_h1';
 
     private const HOME_SUB_H1_KEY = 'site_home_sub_h1';
@@ -138,6 +142,20 @@ final class SiteBranding
         return $value !== '' ? $value : null;
     }
 
+    public static function customOgTitle(): ?string
+    {
+        $value = trim((string) SiteSetting::get(self::OG_TITLE_KEY, ''));
+
+        return $value !== '' ? $value : null;
+    }
+
+    public static function customOgDescription(): ?string
+    {
+        $value = trim((string) SiteSetting::get(self::OG_DESCRIPTION_KEY, ''));
+
+        return $value !== '' ? $value : null;
+    }
+
     public static function homeH1(): ?string
     {
         $value = trim((string) SiteSetting::get(self::HOME_H1_KEY, ''));
@@ -198,6 +216,16 @@ final class SiteBranding
     public static function resolvedDescription(): string
     {
         return self::customDescription() ?? (string) config('site.description');
+    }
+
+    public static function resolvedOgTitle(): string
+    {
+        return self::customOgTitle() ?? self::resolvedTitle();
+    }
+
+    public static function resolvedOgDescription(): string
+    {
+        return self::customOgDescription() ?? self::resolvedDescription();
     }
 
     public static function resolvedHomeH1(): string
@@ -274,6 +302,16 @@ final class SiteBranding
     public static function setCustomDescription(?string $description): void
     {
         SiteSetting::set(self::DESCRIPTION_KEY, trim((string) $description));
+    }
+
+    public static function setCustomOgTitle(?string $value): void
+    {
+        SiteSetting::set(self::OG_TITLE_KEY, trim((string) $value));
+    }
+
+    public static function setCustomOgDescription(?string $value): void
+    {
+        SiteSetting::set(self::OG_DESCRIPTION_KEY, trim((string) $value));
     }
 
     public static function setHomeH1(?string $value): void

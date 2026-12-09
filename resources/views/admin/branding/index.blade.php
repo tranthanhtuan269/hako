@@ -68,6 +68,27 @@
     @error('site_description')<p class="form-error">{{ $message }}</p>@enderror
 </div>
 
+<div class="form-group">
+    <label for="og_title">OG:Title (Open Graph Title)</label>
+    <input type="text" id="og_title" name="og_title" value="{{ old('og_title', $customOgTitle) }}" maxlength="120" placeholder="{{ config('site.title') }}">
+    <p class="form-hint">Shown in the Open Graph preview. Leave blank to use the site title.</p>
+    @error('og_title')<p class="form-error">{{ $message }}</p>@enderror
+</div>
+
+<div class="form-group">
+    <label for="og_description">OG:Description (Open Graph Description)</label>
+    <input
+        type="text"
+        id="og_description"
+        name="og_description"
+        value="{{ old('og_description', $customOgDescription) }}"
+        maxlength="200"
+        placeholder="{{ config('site.og_description') }}"
+    >
+    <p class="form-hint">Shown in the Open Graph preview. Leave blank to use the site description.</p>
+    @error('og_description')<p class="form-error">{{ $message }}</p>@enderror
+</div>
+
         <div class="branding-header-preview" id="branding-header-preview">
             <span class="form-hint branding-preview-label">Header preview</span>
             <div @class([

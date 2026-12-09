@@ -213,7 +213,9 @@ class Store extends Model
     }
 
     /**
-     * Find an existing store for the same merchant (by domain / affiliate host) for this user.
+     * Find an existing store for the same merchant for this user.
+     * Identity is the merchant website/domain. A shared affiliate-network host
+     * (for example pboost.me) is not a merchant, so it is ignored when a website is known.
      * When several match, returns the most recently updated store.
      */
     public static function findForMerchantImport(
@@ -222,30 +224,56 @@ class Store extends Model
         ?string $affiliateUrl,
         ?string $domain = null,
     ): ?self {
-        $hosts = array_values(array_unique(array_filter([
-            filled($domain) ? preg_replace('/^www\./', '', strtolower(trim($domain))) : null,
+        $merchantHosts = array_values(array_unique(array_filter([
+            self::normalizeMerchantHost(filled($domain) ? $domain : null),
             self::normalizeMerchantHost($website),
-            self::normalizeMerchantHost($affiliateUrl),
         ])));
 
-        if ($hosts === []) {
-            return null;
-        }
+        $affiliateIdentity = self::affiliateLinkIdentity($affiliateUrl);
 
         return self::query()
             ->ownedBy($userId)
             ->get()
-            ->filter(function (self $store) use ($hosts): bool {
-                $storeHosts = array_values(array_unique(array_filter([
-                    $store->domain(),
-                    self::normalizeMerchantHost($store->website),
-                    self::normalizeMerchantHost($store->affiliate_url),
-                ])));
+            ->filter(function (self $store) use ($merchantHosts, $affiliateIdentity): bool {
+                if ($merchantHosts !== []) {
+                    $storeHosts = array_values(array_unique(array_filter([
+                        $store->domain(),
+                        self::normalizeMerchantHost($store->website),
+                    ])));
 
-                return $storeHosts !== [] && array_intersect($hosts, $storeHosts) !== [];
+                    return $storeHosts !== [] && array_intersect($merchantHosts, $storeHosts) !== [];
+                }
+
+                if ($affiliateIdentity === null) {
+                    return false;
+                }
+
+                return self::affiliateLinkIdentity($store->affiliate_url) === $affiliateIdentity;
             })
             ->sortByDesc(fn (self $store) => $store->updated_at?->timestamp ?? 0)
             ->first();
+    }
+
+    /**
+     * Host + path of an affiliate link. Tracking hosts are shared by many merchants,
+     * so the path is required before two links can be treated as the same store.
+     */
+    public static function affiliateLinkIdentity(?string $url): ?string
+    {
+        $host = self::normalizeMerchantHost($url);
+
+        if ($host === null) {
+            return null;
+        }
+
+        $path = parse_url(trim((string) $url), PHP_URL_PATH);
+        $path = is_string($path) ? strtolower(rtrim($path, '/')) : '';
+
+        if ($path === '' || $path === '/') {
+            return null;
+        }
+
+        return $host.$path;
     }
 
     public function reviewPostSlug(): string

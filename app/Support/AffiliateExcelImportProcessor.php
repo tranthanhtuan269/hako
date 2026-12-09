@@ -126,7 +126,6 @@ final class AffiliateExcelImportProcessor
             'store_name' => $storeName,
             'affiliate_url' => $affiliateUrl,
             'website' => $website,
-            'excel_logo' => filled($item->logo) ? trim((string) $item->logo) : null,
             'offers' => $offers,
             'excel_offers' => $offers,
             'include_detected_coupons' => $includeDetectedCoupons,
@@ -311,9 +310,12 @@ final class AffiliateExcelImportProcessor
      *     was_existing_store: bool
      * }
      */
-    public function processItem(AffiliateExcelImportItem $item): array
+    /**
+     * @param  array{include_detected_coupons?: bool}  $options
+     */
+    public function processItem(AffiliateExcelImportItem $item, array $options = []): array
     {
-        $begin = $this->begin($item);
+        $begin = $this->begin($item, $options);
 
         if (! $begin['ok']) {
             return [
@@ -426,7 +428,6 @@ final class AffiliateExcelImportProcessor
         $affiliateUrl = (string) $workspace['affiliate_url'];
         $website = $workspace['website'] ?? null;
         $userId = (int) $workspace['user_id'];
-        $excelLogo = filled($workspace['excel_logo'] ?? null) ? (string) $workspace['excel_logo'] : null;
         $scanBundle = is_array($workspace['scan_bundle'] ?? null) ? $workspace['scan_bundle'] : [];
         $profileUsable = $this->couponSpeak->profileIsUsable($scanBundle['store_profile'] ?? null);
         $scanLogo = filled($scanBundle['scan_logo'] ?? null) ? (string) $scanBundle['scan_logo'] : null;
@@ -503,32 +504,12 @@ final class AffiliateExcelImportProcessor
             $domain = $host ? preg_replace('/^www\./', '', $host) : null;
         }
 
-        // Excel Logo column wins when provided; otherwise keep Scan/detect behavior.
         $logoUrl = $merchant['logo'] ?? $scanLogo;
-        $storedLogo = null;
-
-        if ($excelLogo) {
-            $excelStored = PublicImage::ingestRemote($excelLogo, "stores/{$userId}/logos");
-
-            if ($excelStored) {
-                $storedLogo = PublicImage::resizeRasterToWidth($excelStored, PublicImage::STORE_LOGO_WIDTH) ?? $excelStored;
-                $logoUrl = $excelLogo;
-                $sourceNote = 'Excel logo';
-            } else {
-                $storedLogo = PublicImage::ingestStoreLogo(
-                    is_string($logoUrl) ? $logoUrl : null,
-                    $domain,
-                    $userId
-                );
-                $sourceNote .= ' (Excel logo download failed, used detect)';
-            }
-        } else {
-            $storedLogo = PublicImage::ingestStoreLogo(
-                is_string($logoUrl) ? $logoUrl : null,
-                $domain,
-                $userId
-            );
-        }
+        $storedLogo = PublicImage::ingestStoreLogo(
+            is_string($logoUrl) ? $logoUrl : null,
+            $domain,
+            $userId
+        );
 
         if ($storedLogo && ($localLogoUrl = PublicImage::url($storedLogo))) {
             $merchant['logo'] = $localLogoUrl;
@@ -762,7 +743,20 @@ final class AffiliateExcelImportProcessor
             );
         }
 
-        $mode = ! empty($workspace['was_existing']) ? 'Existing store updated' : 'New store created';
+        $isUpdate = ! empty($workspace['was_existing']);
+        $post = Post::query()
+            ->where('store_id', $store->id)
+            ->orderByDesc('id')
+            ->first();
+
+        // MetaSocial::dispatchIfEnabled(
+        //     MetaSocial::SOURCE_IMPORT,
+        //     $store,
+        //     $post,
+        //     isUpdate: $isUpdate,
+        // );
+
+        $mode = $isUpdate ? 'Existing store updated' : 'New store created';
 
         return $mode.' — '.(int) ($workspace['coupons_added'] ?? 0).' coupon(s).';
     }
@@ -887,11 +881,16 @@ final class AffiliateExcelImportProcessor
             'profile_cached' => false,
         ];
 
-        $queries = array_values(array_unique(array_filter([
-            $domain,
+        $merchantHosts = array_values(array_unique(array_filter([
+            filled($domain) ? preg_replace('/^www\./', '', strtolower((string) $domain)) : null,
             $website ? $this->couponSpeak->hostFromUrl($website) : null,
-            $this->couponSpeak->hostFromUrl($affiliateUrl),
         ])));
+
+        // Do not look up the affiliate network host (pboost.me, …) when the merchant site is known.
+        // That host is shared by every store in the sheet and returns one unrelated Scan profile.
+        $queries = $merchantHosts !== []
+            ? $merchantHosts
+            : array_values(array_filter([$this->couponSpeak->hostFromUrl($affiliateUrl)]));
 
         foreach ($queries as $query) {
             $bundle = $this->couponSpeak->fetchStoreBundle((string) $query);

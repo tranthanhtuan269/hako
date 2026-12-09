@@ -118,11 +118,8 @@ final class HtmlCleaner
             $href = $element->getAttribute('href');
             if (! self::isSafeUrl($href)) {
                 $element->removeAttribute('href');
-            } else {
+            } elseif (trim($element->getAttribute('rel')) === '') {
                 $element->setAttribute('rel', 'noopener noreferrer');
-                if ($element->getAttribute('target') === '_blank') {
-                    $element->setAttribute('target', '_blank');
-                }
             }
         }
 

@@ -141,6 +141,7 @@ Route::middleware(['auth', 'admin', 'noindex'])->prefix('admin')->name('admin.')
     Route::get('affiliate-excel-import', [AffiliateExcelImportController::class, 'index'])->name('affiliate-excel-import.index');
     Route::get('affiliate-excel-import/template', [AffiliateExcelImportController::class, 'template'])->name('affiliate-excel-import.template');
     Route::post('affiliate-excel-import/upload', [AffiliateExcelImportController::class, 'upload'])->name('affiliate-excel-import.upload');
+    Route::get('affiliate-excel-import/queue-status', [AffiliateExcelImportController::class, 'queueStatus'])->name('affiliate-excel-import.queue-status');
     Route::post('affiliate-excel-import/process-next', [AffiliateExcelImportController::class, 'processNext'])->name('affiliate-excel-import.process-next');
     Route::post('affiliate-excel-import/items/{item}/process', [AffiliateExcelImportController::class, 'processItem'])->name('affiliate-excel-import.process-item');
     Route::post('affiliate-excel-import/items/{item}/process-step', [AffiliateExcelImportController::class, 'processStep'])->name('affiliate-excel-import.process-step');

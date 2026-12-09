@@ -19,6 +19,8 @@ class BrandingController extends Controller
             'customTagline' => SiteBranding::customTagline(),
             'customTitle' => SiteBranding::customTitle(),
             'customDescription' => SiteBranding::customDescription(),
+            'customOgTitle' => SiteBranding::customOgTitle(),
+            'customOgDescription' => SiteBranding::customOgDescription(),
             'homeH1' => SiteBranding::homeH1(),
             'homeSubH1' => SiteBranding::homeSubH1(),
             'heroSubtitle' => SiteBranding::heroSubtitle(),
@@ -48,6 +50,8 @@ class BrandingController extends Controller
             'site_tagline' => ['nullable', 'string', 'max:200'],
             'site_title' => ['nullable', 'string', 'max:120'],
             'site_description' => ['nullable', 'string', 'max:200'],
+            'og_title' => ['nullable', 'string', 'max:120'],
+            'og_description' => ['nullable', 'string', 'max:200'],
             'home_h1' => ['nullable', 'string', 'max:180'],
             'home_sub_h1' => ['nullable', 'string', 'max:200'],
             'hero_subtitle' => ['nullable', 'string', 'max:320'],
@@ -83,6 +87,8 @@ class BrandingController extends Controller
         SiteBranding::setCustomTagline($validated['site_tagline'] ?? '');
         SiteBranding::setCustomTitle($validated['site_title'] ?? '');
         SiteBranding::setCustomDescription($validated['site_description'] ?? '');
+        SiteBranding::setCustomOgTitle($validated['og_title'] ?? '');
+        SiteBranding::setCustomOgDescription($validated['og_description'] ?? '');
         SiteBranding::setHomeH1($validated['home_h1'] ?? '');
         SiteBranding::setHomeSubH1($validated['home_sub_h1'] ?? '');
         SiteBranding::setHeroSubtitle($validated['hero_subtitle'] ?? '');

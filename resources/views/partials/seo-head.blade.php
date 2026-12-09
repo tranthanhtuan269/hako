@@ -24,9 +24,25 @@
     $ogType = trim($__env->yieldContent('og_type')) ?: 'website';
     $ogImage = Seo::ogImage(trim($__env->yieldContent('og_image')) ?: null);
     $ogImageAlt = trim($__env->yieldContent('og_image_alt')) ?: $ogTitle;
+
+    $documentTitle = $siteTitle;
+    $documentDescription = $siteDescription;
+    $shareTitle = $siteOgTitle;
+    $shareDescription = $siteOgDescription;
+
+    if (request()->routeIs('blog.show') && isset($post) && $post instanceof \App\Models\Post) {
+        if (filled($post->meta_title)) {
+            $documentTitle = $post->meta_title;
+            $shareTitle = $post->meta_title;
+        }
+        if (filled($post->meta_description)) {
+            $documentDescription = $post->meta_description;
+            $shareDescription = $post->meta_description;
+        }
+    }
 @endphp
-<title>{{ $metaTitle }}</title>
-<meta name="description" content="{{ $metaDescription }}">
+<title>{{ $documentTitle }}</title>
+<meta name="description" content="{{ $documentDescription }}">
 <meta name="robots" content="{{ $robots }}">
 <meta name="convertiser-verification" content="ff67d94429cb7d3afb3aebdf954a104d1908cecd" />
 @include('partials.favicon')
@@ -35,16 +51,16 @@
 <meta property="og:locale" content="{{ str_replace('_', '-', config('site.locale')) }}">
 <meta property="og:type" content="{{ $ogType }}">
 <meta property="og:site_name" content="{{ $siteName }}">
-<meta property="og:title" content="{{ $ogTitle }}">
-<meta property="og:description" content="{{ $ogDescription }}">
+<meta property="og:title" content="{{ $shareTitle }}">
+<meta property="og:description" content="{{ $shareDescription }}">
 <meta property="og:url" content="{{ $ogUrl }}">
 <meta property="og:image" content="{{ $ogImage }}">
 <meta property="og:image:alt" content="{{ $ogImageAlt }}">
 @stack('og_meta')
 
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="{{ $ogTitle }}">
-<meta name="twitter:description" content="{{ $ogDescription }}">
+<meta name="twitter:title" content="{{ $shareTitle }}">
+<meta name="twitter:description" content="{{ $shareDescription }}">
 <meta name="twitter:image" content="{{ $ogImage }}">
 @if(config('site.twitter_handle'))
 <meta name="twitter:site" content="{{ config('site.twitter_handle') }}">

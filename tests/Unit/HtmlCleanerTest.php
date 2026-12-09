@@ -17,4 +17,23 @@ class HtmlCleanerTest extends TestCase
     {
         $this->assertSame('Bed Bath & Beyond', HtmlCleaner::normalizePlainText('  Bed Bath &amp; Beyond  '));
     }
+
+    public function test_keeps_existing_anchor_rel_from_incoming_html(): void
+    {
+        $html = '<p><a href="https://example.com/deal" rel="sponsored nofollow" target="_blank">Shop</a></p>';
+
+        $clean = HtmlCleaner::clean($html);
+
+        $this->assertNotNull($clean);
+        $this->assertStringContainsString('rel="sponsored nofollow"', $clean);
+        $this->assertStringNotContainsString('noopener noreferrer', $clean);
+    }
+
+    public function test_sets_noopener_when_anchor_has_no_rel(): void
+    {
+        $clean = HtmlCleaner::clean('<p><a href="https://example.com/deal">Shop</a></p>');
+
+        $this->assertNotNull($clean);
+        $this->assertStringContainsString('rel="noopener noreferrer"', $clean);
+    }
 }
