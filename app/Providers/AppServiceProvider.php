@@ -27,6 +27,16 @@ class AppServiceProvider extends ServiceProvider
     {
         Paginator::useBootstrapFive();
 
+        // Bot-trap guard: Blade escapes "&" to "&amp;" in pagination links, so
+        // naive crawlers request parameters literally named "amp;page". Echoing
+        // those back via withQueryString() multiplied them on every crawl and
+        // created an infinite URL space. Keep only well-formed parameter names.
+        Paginator::queryStringResolver(static function () {
+            return collect(request()->query())
+                ->filter(static fn ($value, $key) => preg_match('/^[A-Za-z0-9_-]+$/', (string) $key) === 1)
+                ->all();
+        });
+
         try {
             $siteLogoUrl = SiteBranding::logoUrl();
             $siteFaviconUrl = SiteBranding::faviconUrl();
